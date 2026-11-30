@@ -21,3 +21,4 @@ Cada hoja en `l<n>.jpg` (800 px) y `h<n>.jpg` (2000 px), en `cuadros/<proyecto>/
 ## Versiones
 
 - 1.0 (30/11/2026): Suesca avance de obra (V2, V5), Silvania presupuesto (V1 TAUKAR, V2), Fontanar Muebles presupuesto general (V11, V12 sin imagen).
+- 1.1 (30/11/2026): las versiones viejas que quedaron "vigente" se muestran como "Reemplazada".
