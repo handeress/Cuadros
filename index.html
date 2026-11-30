@@ -79,7 +79,7 @@ input.campo{width:100%;background:var(--hoja);border:1px solid var(--linea);bord
 <div id="toast"></div>
 <script>
 'use strict';
-const VERSION='1.1';
+const VERSION='1.2';
 const GH={dueno:'handeress',repo:'Bitacora-datos',carpeta:'cuadros'};
 const DEMO=location.search.includes('demo');
 const $=s=>document.querySelector(s);
@@ -181,14 +181,27 @@ function pintarCuadro(p,c){
   const hj=v.hojas||[];
   if(hj.length)h+=hj.map((x,k)=>`<div class="hoja"><div class="t"><span>${esc(hj.length>1?x.titulo:v.v)}</span><span class="estado" style="margin:0">toca para ampliar</span></div><img data-i="${k}" alt="${esc(x.titulo)}"></div>`).join('');
   else h+=`<div class="vacio">Sin imagen guardada de ${esc(v.v)}: solo quedan sus datos.</div>`;
-  if(v.drive)h+=`<div class="fila"><a class="btn sec" href="${esc(v.drive)}" target="_blank" rel="noopener">Abrir en Drive</a></div>`;
+  h+=`<div class="fila">${(v.archivo||hj.length)?`<button class="btn" id="bDesc">Descargar ${esc(v.v)}${v.archivo?' ('+esc(v.archivo.split('.').pop().toUpperCase())+')':hj.length>1?' ('+hj.length+' JPG)':' (JPG)'}</button>`:''}${v.drive?`<a class="btn sec" href="${esc(v.drive)}" target="_blank" rel="noopener">Abrir en Drive</a>`:''}</div>`;
   if(vs.length>1)h+=`<h2 class="g">Historial de versiones</h2>`+vs.map((x,j)=>`<button class="hist${j===i?' on':''}" data-v="${esc(x.v)}"><div class="fd"><b>${esc(x.v)} ${badge(est(x,j))}</b><span>${pesos(x.total)}</span></div><div class="s">${fecha(x.fecha)}${vs[j+1]?' · '+dif(x.total,vs[j+1].total):''}${(x.cambios||[]).length?' · '+esc(x.cambios[0])+(x.cambios.length>1?` (+${x.cambios.length-1})`:''):''}</div></button>`).join('');
   $('#main').innerHTML=h;
   $('#main').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const nv=b.dataset.v;S.ver=nv===vs[0].v?null:nv;scrollTo(0,0);pintar();});
+  const bd=$('#bDesc');if(bd)bd.onclick=()=>descargar(c,v,bd);
   $('#main').querySelectorAll('[data-i]').forEach(async img=>{const x=hj[+img.dataset.i];
     try{img.src=await url(x.lo,v.fecha+v.v);}catch(e){img.alt='Sin señal y sin guardar';}
     img.onclick=()=>zoom(x,v.fecha+v.v);});
 }
+// Descargar: el archivo original de la versión (PDF o JPG); si no hay, las hojas en JPG.
+function nombreArchivo(c,v,ext,n){return (c.titulo+' '+v.v+(n?' hoja '+n:'')).replace(/[\\/:*?"<>|]/g,'')+'.'+ext;}
+function soltar(blob,nombre){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nombre;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);}
+async function descargar(c,v,btn){const t=btn.textContent;btn.disabled=true;btn.textContent='Descargando…';
+  try{const k=v.fecha+v.v;
+    if(v.archivo){const ext=v.archivo.split('.').pop().toLowerCase();let b=await archivo(v.archivo,k);
+      if(ext==='pdf'&&b.type!=='application/pdf')b=new Blob([b],{type:'application/pdf'});soltar(b,nombreArchivo(c,v,ext));}
+    else{const hj=v.hojas||[];for(let i=0;i<hj.length;i++){soltar(await archivo(hj[i].hi,k),nombreArchivo(c,v,'jpg',hj.length>1?i+1:0));await new Promise(r=>setTimeout(r,500));}}
+    toast('Descargado');
+  }catch(e){toast(e.message==='sin señal'?'Sin señal y sin guardar en el aparato':'No se pudo descargar');}
+  btn.disabled=false;btn.textContent=t;}
 let zw=100;
 async function zoom(x,v){const zi=$('#zi');$('#zoom').style.display='block';zw=100;zi.style.width=zw+'%';
   try{zi.src=await url(x.lo,v);}catch(e){}
@@ -202,7 +215,7 @@ function zpaso(f){const z=$('#zoom'),zi=$('#zi');const cx=(z.scrollLeft+z.client
 $('#zp').onclick=()=>zpaso(1.16);
 $('#zm').onclick=()=>zpaso(1/1.16);
 async function bajarTodo(p,btn){if(DEMO)return toast('En demo no se guarda');if(!token||!navigator.onLine)return toast('Necesitas señal para guardar');
-  const lista=[];for(const c of p.cuadros)for(const v of c.versiones)for(const x of v.hojas||[])lista.push([x.lo,v.fecha+v.v],[x.hi,v.fecha+v.v]);
+  const lista=[];for(const c of p.cuadros)for(const v of c.versiones){for(const x of v.hojas||[])lista.push([x.lo,v.fecha+v.v],[x.hi,v.fecha+v.v]);if(v.archivo)lista.push([v.archivo,v.fecha+v.v]);}
   let n=0;btn.disabled=true;for(const[r,v]of lista){try{await archivo(r,v);}catch(e){}n++;btn.textContent='Guardando… '+n+' de '+lista.length;}
   btn.disabled=false;btn.textContent='Listo: '+p.nombre+' guardado para usar sin señal';}
 function pintarAjustes(){$('#titulo').textContent='Ajustes';
