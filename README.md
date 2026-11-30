@@ -1,0 +1,23 @@
+# Cuadros
+
+App para ver los cuadros de presupuesto de cada obra y llevar sus versiones (solo lectura).
+
+- App: https://handeress.github.io/Cuadros/ (código público, sin datos). Demo: `?demo`.
+- Datos: repo privado `handeress/Bitacora-datos`, carpeta `cuadros/`. Los escribe Claude con `herramientas/cuadros.py`; la app solo lee.
+- Llave: la de la Bitácora (la toma sola en el mismo navegador) o pegada en Ajustes.
+
+## Qué muestra
+
+- Proyectos en chips; cada cuadro con su miniatura, estado, versión, fecha y total.
+- Al abrir un cuadro: la última versión, su total, la diferencia con la anterior, la lista de cambios y las hojas (toca para ampliar).
+- Historial de versiones: todas las versiones con total y diferencia; tocar una la muestra (atrás vuelve a la última).
+
+## Formato (`cuadros/indice.json`)
+
+`proyectos[] → {id, nombre, cuadros[] → {id, titulo, grupo, versiones[]}}`. La primera versión es la última.
+Versión: `{v, fecha, estado (vigente|aprobado|enviado), total, iva, fuente, drive, cambios[], hojas[{titulo, lo, hi}]}`.
+Cada hoja en `l<n>.jpg` (800 px) y `h<n>.jpg` (2000 px), en `cuadros/<proyecto>/<cuadro>/<versión>/`.
+
+## Versiones
+
+- 1.0 (30/11/2026): Suesca avance de obra (V2, V5), Silvania presupuesto (V1 TAUKAR, V2), Fontanar Muebles presupuesto general (V11, V12 sin imagen).
