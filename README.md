@@ -24,3 +24,4 @@ Cada hoja en `l<n>.jpg` (800 px) y `h<n>.jpg` (2000 px), en `cuadros/<proyecto>/
 - 1.0 (30/11/2026): Suesca avance de obra (V2, V5), Silvania presupuesto (V1 TAUKAR, V2), Fontanar Muebles presupuesto general (V11, V12 sin imagen).
 - 1.1 (30/11/2026): las versiones viejas que quedaron "vigente" se muestran como "Reemplazada".
 - 1.2 (30/11/2026): botón Descargar en cada versión (el original en PDF o JPG; si no hay, las hojas en JPG).
+- 1.3 (30/11/2026): compartir PDF (WhatsApp u otra app) desde cada versión y "Compartir varios PDF" en el inicio (va la última versión de cada cuadro marcado). Si el original es PDF va tal cual; si es JPG o solo hay hojas, se arma el PDF.

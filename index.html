@@ -68,6 +68,12 @@ input.campo{width:100%;background:var(--hoja);border:1px solid var(--linea);bord
 .hist.on{border-color:var(--acento);box-shadow:0 0 0 1px var(--acento)}
 .hist .s{font-size:12px;color:var(--gris)}
 .hist .fd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card{position:relative}.card.marc{border-color:var(--acento);box-shadow:0 0 0 2px var(--acento)}
+.card .chk{position:absolute;top:6px;left:6px;width:30px;height:30px;border-radius:999px;background:#fff;border:2px solid var(--gris);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff}
+.card.marc .chk{background:var(--acento);border-color:var(--acento)}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--tinta);color:#fff;display:flex;gap:8px;align-items:center;padding:10px 12px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.selbar span{flex:1;font-weight:700}.selbar .btn.sec{background:transparent;color:#fff;border-color:#6b655b}
+main.consel{padding-bottom:90px}
 </style>
 </head>
 <body>
@@ -79,12 +85,12 @@ input.campo{width:100%;background:var(--hoja);border:1px solid var(--linea);bord
 <div id="toast"></div>
 <script>
 'use strict';
-const VERSION='1.2';
+const VERSION='1.3';
 const GH={dueno:'handeress',repo:'Bitacora-datos',carpeta:'cuadros'};
 const DEMO=location.search.includes('demo');
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const S={vista:'inicio',proy:localStorage.getItem('cu_proy')||'',cuadro:null,ver:null,q:''};
+const S={vista:'inicio',proy:localStorage.getItem('cu_proy')||'',cuadro:null,ver:null,q:'',sel:null};
 // Recuerda dónde estabas (proyecto, cuadro y versión) para volver ahí al recargar o reabrir (hasta 12 h).
 const LUGAR_K='cu_lugar',LUGAR_C=['vista','proy','cuadro','ver'];
 function guardarLugar(){try{const o={t:Date.now()};LUGAR_C.forEach(k=>o[k]=S[k]);localStorage.setItem(LUGAR_K,JSON.stringify(o));}catch(e){}}
@@ -137,12 +143,13 @@ function pesos(v){if(v==null)return'';return(v<0?'−':'')+'$ '+Math.abs(Math.ro
 function dif(a,b){if(a==null||b==null)return'';const d=a-b;if(!d)return'<span class="dif">sin cambio de valor</span>';return`<span class="dif ${d>0?'mas':'menos'}">${d>0?'+':'−'}${pesos(Math.abs(d)).replace('$ ','$ ')}</span>`;}
 
 // Atrás: versión anterior → cuadro (vigente) → inicio → cierra la app.
-function nivel(){if(S.vista==='inicio')return 0;if(S.vista==='cuadro'&&S.ver)return 2;return 1;}
+function nivel(){if(S.vista==='inicio')return S.sel?1:0;if(S.vista==='cuadro'&&S.ver)return 2;return 1;}
 function syncHist(){guardarLugar();const L=nivel(),n=(history.state&&history.state.n)||0;if(L>n){for(let i=n+1;i<=L;i++)history.pushState({n:i},'');}else if(L===n)history.replaceState({n:L},'');else history.go(L-n);}
 window.addEventListener('popstate',e=>{const z=$('#zoom');if(z&&z.style.display==='block'){z.style.display='none';return;}const n=(e.state&&e.state.n)||0;
-  if(n===0){S.vista='inicio';S.ver=null;}else if(n===1&&S.vista==='cuadro')S.ver=null;scrollTo(0,0);pintar();});
+  if(n===0){S.vista='inicio';S.ver=null;S.sel=null;}else if(n===1&&S.vista==='cuadro')S.ver=null;scrollTo(0,0);pintar();});
 function pintar(){syncHist();
-  $('#atras').hidden=S.vista==='inicio';
+  $('#atras').hidden=S.vista==='inicio'&&!S.sel;
+  if(S.vista!=='inicio')S.sel=null;selBar();
   if(S.vista==='ajustes')return pintarAjustes();
   const p=proyecto(); if(!p){$('#main').innerHTML=`<div class="estado" id="est">${esc(estado||'Cargando…')}</div>`;return;}
   if(S.vista==='cuadro'){const c=p.cuadros.find(x=>x.id===S.cuadro);if(c)return pintarCuadro(p,c);S.vista='inicio';S.ver=null;}
@@ -152,16 +159,19 @@ function pintar(){syncHist();
   const grupos={};for(const c of cs)(grupos[c.grupo||'Otros']=grupos[c.grupo||'Otros']||[]).push(c);
   let h=`<div class="estado" id="est">${esc(estado)}</div><div class="chips">${ind.proyectos.map(x=>`<button class="chip${x.id===p.id?' on':''}" data-p="${esc(x.id)}">${esc(x.nombre)}</button>`).join('')}</div>`;
   if(p.nota)h+=`<div class="nota">${esc(p.nota)}</div>`;
+  if(p.cuadros.some(c=>compartible(c.versiones[0]))&&!S.sel)h+=`<div class="fila"><button class="btn sec" id="selOn">📤 Compartir varios PDF</button></div>`;
+  if(S.sel)h+=`<div class="nota">Marca los cuadros que vas a compartir (va la última versión de cada uno) y toca Compartir abajo.</div>`;
   if(p.cuadros.length>3)h+=`<h2 class="g">Buscar</h2><input class="buscar" id="q" type="search" placeholder="Cuadro, versión o cambio" value="${esc(S.q)}">`;
   for(const[g,lst]of Object.entries(grupos)){h+=`<h2 class="g">${esc(g)}</h2><div class="grid">`+lst.map(c=>{const v=c.versiones[0]||{};const hj=(v.hojas||[])[0];
-    return `<button class="card" data-c="${esc(c.id)}">${hj?`<img class="mini" data-mini="${esc(hj.lo)}" data-v="${esc(v.fecha)}" alt="">`:`<div class="mini" style="display:flex;align-items:center;justify-content:center;color:var(--gris);font-size:13px">Sin imagen</div>`}<div class="t">${esc(c.titulo)}</div><div class="s">${badge(v.estado)}${esc(v.v)} · ${fecha(v.fecha)} · ${c.versiones.length} ${c.versiones.length===1?'versión':'versiones'}</div>${v.total!=null?`<div class="v">${pesos(v.total)}</div>`:''}</button>`;}).join('')+`</div>`;}
+    return `<button class="card${S.sel&&S.sel.includes(c.id)?' marc':''}" data-c="${esc(c.id)}">${S.sel&&compartible(v)?'<span class="chk">✓</span>':''}${hj?`<img class="mini" data-mini="${esc(hj.lo)}" data-v="${esc(v.fecha)}" alt="">`:`<div class="mini" style="display:flex;align-items:center;justify-content:center;color:var(--gris);font-size:13px">Sin imagen</div>`}<div class="t">${esc(c.titulo)}</div><div class="s">${badge(v.estado)}${esc(v.v)} · ${fecha(v.fecha)} · ${c.versiones.length} ${c.versiones.length===1?'versión':'versiones'}</div>${v.total!=null?`<div class="v">${pesos(v.total)}</div>`:''}</button>`;}).join('')+`</div>`;}
   if(!p.cuadros.length)h+='<div class="vacio">Este proyecto todavía no tiene cuadros.</div>';
   else if(!cs.length)h+='<div class="vacio">Nada con esa búsqueda.</div>';
   if(p.cuadros.some(c=>c.versiones.some(v=>(v.hojas||[]).length)))h+=`<div class="fila"><button class="btn" id="bajar">Guardar ${esc(p.nombre)} para usar sin señal</button></div>`;
   $('#main').innerHTML=h;
   const m=$('#main');
-  m.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.proy=b.dataset.p;localStorage.setItem('cu_proy',S.proy);S.q='';pintar();});
-  m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{S.vista='cuadro';S.cuadro=b.dataset.c;S.ver=null;scrollTo(0,0);pintar();});
+  m.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.proy=b.dataset.p;if(S.sel)S.sel=[];localStorage.setItem('cu_proy',S.proy);S.q='';pintar();});
+  m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{if(S.sel){const c=p.cuadros.find(x=>x.id===b.dataset.c);if(!compartible(c.versiones[0]))return toast('Este cuadro no tiene archivo para compartir');const i=S.sel.indexOf(c.id);i<0?S.sel.push(c.id):S.sel.splice(i,1);b.classList.toggle('marc');selBar();return;}S.vista='cuadro';S.cuadro=b.dataset.c;S.ver=null;scrollTo(0,0);pintar();});
+  const so=$('#selOn');if(so)so.onclick=()=>{S.sel=[];pintar();};
   const bj=$('#bajar');if(bj)bj.onclick=()=>bajarTodo(p,bj);
   const qi=$('#q');if(qi)qi.oninput=()=>{S.q=qi.value;clearTimeout(qi._t);qi._t=setTimeout(()=>{pintar();const n=$('#q');n.focus();n.setSelectionRange(n.value.length,n.value.length);},300);};
   (async()=>{for(const img of m.querySelectorAll('[data-mini]')){try{img.src=await url(img.dataset.mini,img.dataset.v);}catch(e){}}})();
@@ -181,11 +191,12 @@ function pintarCuadro(p,c){
   const hj=v.hojas||[];
   if(hj.length)h+=hj.map((x,k)=>`<div class="hoja"><div class="t"><span>${esc(hj.length>1?x.titulo:v.v)}</span><span class="estado" style="margin:0">toca para ampliar</span></div><img data-i="${k}" alt="${esc(x.titulo)}"></div>`).join('');
   else h+=`<div class="vacio">Sin imagen guardada de ${esc(v.v)}: solo quedan sus datos.</div>`;
-  h+=`<div class="fila">${(v.archivo||hj.length)?`<button class="btn" id="bDesc">Descargar ${esc(v.v)}${v.archivo?' ('+esc(v.archivo.split('.').pop().toUpperCase())+')':hj.length>1?' ('+hj.length+' JPG)':' (JPG)'}</button>`:''}${v.drive?`<a class="btn sec" href="${esc(v.drive)}" target="_blank" rel="noopener">Abrir en Drive</a>`:''}</div>`;
+  h+=`<div class="fila">${compartible(v)?`<button class="btn" id="bComp" style="background:var(--acento)">📤 Compartir ${esc(v.v)} (PDF)</button>`:''}${(v.archivo||hj.length)?`<button class="btn" id="bDesc">Descargar ${esc(v.v)}${v.archivo?' ('+esc(v.archivo.split('.').pop().toUpperCase())+')':hj.length>1?' ('+hj.length+' JPG)':' (JPG)'}</button>`:''}${v.drive?`<a class="btn sec" href="${esc(v.drive)}" target="_blank" rel="noopener">Abrir en Drive</a>`:''}</div>`;
   if(vs.length>1)h+=`<h2 class="g">Historial de versiones</h2>`+vs.map((x,j)=>`<button class="hist${j===i?' on':''}" data-v="${esc(x.v)}"><div class="fd"><b>${esc(x.v)} ${badge(est(x,j))}</b><span>${pesos(x.total)}</span></div><div class="s">${fecha(x.fecha)}${vs[j+1]?' · '+dif(x.total,vs[j+1].total):''}${(x.cambios||[]).length?' · '+esc(x.cambios[0])+(x.cambios.length>1?` (+${x.cambios.length-1})`:''):''}</div></button>`).join('');
   $('#main').innerHTML=h;
   $('#main').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const nv=b.dataset.v;S.ver=nv===vs[0].v?null:nv;scrollTo(0,0);pintar();});
   const bd=$('#bDesc');if(bd)bd.onclick=()=>descargar(c,v,bd);
+  const bc=$('#bComp');if(bc)bc.onclick=()=>compartir([itemVer(c,v)],bc);
   $('#main').querySelectorAll('[data-i]').forEach(async img=>{const x=hj[+img.dataset.i];
     try{img.src=await url(x.lo,v.fecha+v.v);}catch(e){img.alt='Sin señal y sin guardar';}
     img.onclick=()=>zoom(x,v.fecha+v.v);});
@@ -214,6 +225,66 @@ function zpaso(f){const z=$('#zoom'),zi=$('#zi');const cx=(z.scrollLeft+z.client
   z.scrollLeft=cx*zi.offsetWidth-z.clientWidth/2;z.scrollTop=cy*zi.offsetHeight-z.clientHeight/2;}
 $('#zp').onclick=()=>zpaso(1.16);
 $('#zm').onclick=()=>zpaso(1/1.16);
+/* ===== Compartir PDF (WhatsApp u otra app) — uno o varios a la vez ===== */
+// Arma un PDF con imágenes JPG (una hoja por imagen, ancho carta horizontal) sin librerías.
+async function aJpg(b){if(/jpe?g/i.test(b.type))return b;
+  const u=URL.createObjectURL(b);try{const im=new Image();im.src=u;await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth||1100;c.height=im.naturalHeight||850;
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(r,'image/jpeg',.85));}finally{URL.revokeObjectURL(u);}}
+async function medida(b){const u=URL.createObjectURL(b);try{const im=new Image();im.src=u;await im.decode();return[im.naturalWidth,im.naturalHeight];}finally{URL.revokeObjectURL(u);}}
+async function pdfDeJpgs(blobs){const te=new TextEncoder(),partes=[],offs=[];let pos=0;
+  const pon=x=>{const u=typeof x==='string'?te.encode(x):x;partes.push(u);pos+=u.length;};
+  const obj=(n,cuerpo)=>{offs[n]=pos;pon(n+' 0 obj\n');for(const c of[].concat(cuerpo))pon(c);pon('\nendobj\n');};
+  pon('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const imgs=[];for(const b of blobs){const j=await aJpg(b);const[w,h]=await medida(j);imgs.push({d:new Uint8Array(await j.arrayBuffer()),w,h});}
+  const N=imgs.length,kids=imgs.map((_,i)=>(3+i*3)+' 0 R').join(' ');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,`<< /Type /Pages /Count ${N} /Kids [${kids}] >>`);
+  imgs.forEach((im,i)=>{const n=3+i*3,W=792,H=Math.round(792*im.h/im.w*100)/100;
+    const cs=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    obj(n,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${n+2} 0 R >> >> /Contents ${n+1} 0 R >>`);
+    obj(n+1,[`<< /Length ${cs.length} >>\nstream\n`,cs,'\nendstream']);
+    obj(n+2,[`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.d.length} >>\nstream\n`,im.d,'\nendstream']);});
+  const total=3+N*3,xref=pos;let x=`xref\n0 ${total}\n0000000000 65535 f \n`;for(let i=1;i<total;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  pon(x+`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(partes,{type:'application/pdf'});}
+const limpio=s=>String(s).replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim();
+// items: [{nombre:'X.pdf', blob: async()=>Blob}]
+let pendiente=null;
+async function compartir(items,btn){if(!items.length)return toast('Marca al menos uno');
+  const t=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Preparando…';}
+  const files=[];let n=0;
+  try{for(const it of items){n++;if(btn)btn.textContent='Preparando '+n+' de '+items.length+'…';let b=await it.blob();if(b.type!=='application/pdf')b=new Blob([b],{type:'application/pdf'});files.push(new File([b],limpio(it.nombre),{type:'application/pdf'}));}}
+  catch(e){if(btn){btn.disabled=false;btn.textContent=t;}return toast(e.message==='sin señal'?'Sin señal y sin guardar en el aparato':'No se pudo preparar el PDF');}
+  if(btn){btn.disabled=false;btn.textContent=t;}
+  await enviar(files);}
+async function enviar(files){
+  if(!(navigator.canShare&&navigator.canShare({files}))){for(const f of files){soltarArchivo(f,f.name);await new Promise(r=>setTimeout(r,500));}
+    return toast('Este navegador no comparte archivos: se descargaron');}
+  try{await navigator.share({files,title:files.length===1?files[0].name:files.length+' PDF'});pendiente=null;barraEnviar(false);}
+  catch(e){if(e.name==='AbortError'){pendiente=null;barraEnviar(false);return;}
+    // Si tardó en prepararlos, el celular pide otro toque para abrir el menú de compartir.
+    pendiente=files;barraEnviar(true);}}
+function soltarArchivo(blob,nombre){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nombre;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);}
+function barraEnviar(v){let b=document.getElementById('envBar');
+  if(!b){b=document.createElement('div');b.id='envBar';b.className='selbar';document.body.appendChild(b);}
+  if(!v){b.remove();return;}
+  b.innerHTML=`<span>${pendiente.length===1?'PDF listo':pendiente.length+' PDF listos'}</span><button class="btn sec" id="envNo">Cancelar</button><button class="btn" id="envSi" style="background:var(--acento)">Compartir</button>`;
+  b.querySelector('#envSi').onclick=()=>enviar(pendiente);b.querySelector('#envNo').onclick=()=>{pendiente=null;barraEnviar(false);};}
+
+// Una versión → PDF: el original si es PDF; si es JPG o solo hay hojas, se arma el PDF con ellas.
+const compartible=v=>!!(v&&(v.archivo||(v.hojas||[]).length));
+function itemVer(c,v){const k=v.fecha+v.v;return{nombre:nombreArchivo(c,v,'pdf'),blob:async()=>{
+  if(v.archivo&&/\.pdf$/i.test(v.archivo))return archivo(v.archivo,k);
+  if(v.archivo)return pdfDeJpgs([await archivo(v.archivo,k)]);
+  return pdfDeJpgs(await Promise.all(v.hojas.map(x=>archivo(x.hi,k))));}};}
+function selBar(){let b=document.getElementById('selBar');$('#main').classList.toggle('consel',!!S.sel);
+  if(!S.sel||S.vista!=='inicio'){if(b)b.remove();return;}
+  if(!b){b=document.createElement('div');b.id='selBar';b.className='selbar';document.body.appendChild(b);}
+  const p=proyecto();const n=S.sel.length;const todos=p?p.cuadros.filter(c=>compartible(c.versiones[0])).map(c=>c.id):[];
+  b.innerHTML=`<span>${n?n+(n===1?' marcado':' marcados'):'Ninguno marcado'}</span><button class="btn sec" id="sTodos">${n&&n===todos.length?'Ninguno':'Todos'}</button><button class="btn" id="sComp" style="background:var(--acento)">Compartir</button>`;
+  b.querySelector('#sTodos').onclick=()=>{S.sel=n&&n===todos.length?[]:todos;pintar();};
+  b.querySelector('#sComp').onclick=e=>compartir(S.sel.map(id=>p.cuadros.find(c=>c.id===id)).filter(Boolean).map(c=>itemVer(c,c.versiones[0])),e.currentTarget);}
 async function bajarTodo(p,btn){if(DEMO)return toast('En demo no se guarda');if(!token||!navigator.onLine)return toast('Necesitas señal para guardar');
   const lista=[];for(const c of p.cuadros)for(const v of c.versiones){for(const x of v.hojas||[])lista.push([x.lo,v.fecha+v.v],[x.hi,v.fecha+v.v]);if(v.archivo)lista.push([v.archivo,v.fecha+v.v]);}
   let n=0;btn.disabled=true;for(const[r,v]of lista){try{await archivo(r,v);}catch(e){}n++;btn.textContent='Guardando… '+n+' de '+lista.length;}
