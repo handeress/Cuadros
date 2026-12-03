@@ -7,6 +7,7 @@
 <title>Cuadros</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono-192.png">
+<script src="subir.js"></script>
 <style>
 :root{--papel:#f4f1ea;--hoja:#fffdf8;--tinta:#1d1b18;--gris:#6b655b;--linea:#d9d3c7;--acento:#c2410c;--ok:#15803d;--amb:#a16207;--rojo:#b91c1c}
 *{box-sizing:border-box}
@@ -49,6 +50,12 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 #zoom .tam{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));right:10px;z-index:21;display:flex;gap:6px}
 #zoom .tam button{background:var(--tinta);color:#fff;border:0;border-radius:10px;min-width:46px;height:46px;font-size:18px}
 #zoom .cargando{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));left:10px;z-index:21;background:var(--tinta);color:#fff;border-radius:10px;padding:8px 12px;font-size:13px}
+.campo{width:100%;background:var(--hoja);border:1px solid var(--linea);border-radius:10px;padding:11px 12px;min-height:46px}
+textarea.campo{min-height:90px;resize:vertical}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.prev{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:8px}
+.prev div{background:var(--hoja);border:1px solid var(--linea);border-radius:10px;overflow:hidden}.prev img{width:100%;display:block;aspect-ratio:11/8.5;object-fit:contain;background:#f0ece4}.prev input{border:0;border-top:1px solid var(--linea);width:100%;padding:8px;min-height:40px;background:transparent}
+.app{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:#ffedd5;color:var(--acento);margin-left:4px}
 label.et{display:block;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--gris);margin:16px 2px 5px}
 input.campo{width:100%;background:var(--hoja);border:1px solid var(--linea);border-radius:10px;padding:11px 12px;min-height:46px}
 .vacio{text-align:center;color:var(--gris);padding:30px 16px}
@@ -85,7 +92,7 @@ main.consel{padding-bottom:90px}
 <div id="toast"></div>
 <script>
 'use strict';
-const VERSION='1.3';
+const VERSION='1.4';
 const GH={dueno:'handeress',repo:'Bitacora-datos',carpeta:'cuadros'};
 const DEMO=location.search.includes('demo');
 const $=s=>document.querySelector(s);
@@ -94,9 +101,9 @@ const S={vista:'inicio',proy:localStorage.getItem('cu_proy')||'',cuadro:null,ver
 // Recuerda dónde estabas (proyecto, cuadro y versión) para volver ahí al recargar o reabrir (hasta 12 h).
 const LUGAR_K='cu_lugar',LUGAR_C=['vista','proy','cuadro','ver'];
 function guardarLugar(){try{const o={t:Date.now()};LUGAR_C.forEach(k=>o[k]=S[k]);localStorage.setItem(LUGAR_K,JSON.stringify(o));}catch(e){}}
-(function(){try{const o=JSON.parse(localStorage.getItem(LUGAR_K)||'null');if(o&&Date.now()-o.t<12*3600e3&&o.vista!=='ajustes')LUGAR_C.forEach(k=>{if(o[k]!=null)S[k]=o[k];});}catch(e){}})();
+(function(){try{const o=JSON.parse(localStorage.getItem(LUGAR_K)||'null');if(o&&Date.now()-o.t<12*3600e3&&o.vista!=='ajustes'&&o.vista!=='subir')LUGAR_C.forEach(k=>{if(o[k]!=null)S[k]=o[k];});}catch(e){}})();
 
-let token='',ind=null,estado='',urls={};
+let token='',ind=null,base=null,subs=[],estado='',urls={};
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400);}
 function llaveBitacora(){return new Promise(res=>{try{const r=indexedDB.open('bitacora');
   r.onupgradeneeded=()=>{try{r.transaction.abort();}catch(e){} res('');};r.onerror=()=>res('');
@@ -126,14 +133,23 @@ const DEMO_IND={proyectos:[{id:'obra-a',nombre:'Obra A',cuadros:[
  {id:'obra-b',nombre:'Obra B',cuadros:[{id:'pres',titulo:'Obra B presupuesto',grupo:'Obra',versiones:[{v:'V1',fecha:'2026-01-29',estado:'enviado',total:54412416,cambios:[],hojas:[{titulo:'Hoja 1',lo:'demo/obra-b/V1/l1.jpg',hi:'demo/obra-b/V1/h1.jpg'}]}]}]}]};
 
 async function cargarIndice(refrescar){
-  if(DEMO){ind=DEMO_IND;estado='Modo demo: datos de ejemplo.';return pintar();}
-  try{const c=await cacheDe();const k='https://datos.local/cuadros/indice.json';
-    if(!refrescar&&c){const g=await c.match(k);if(g&&!ind){ind=JSON.parse(await (await g.blob()).text());pintar();}}
-    if(token&&navigator.onLine){const b=await red(GH.carpeta+'/indice.json');if(c)await c.put(k,new Response(b));ind=JSON.parse(await b.text());estado='Al día · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});}
+  if(DEMO){base=DEMO_IND;unir();estado='Modo demo: datos de ejemplo.';return pintar();}
+  try{const c=await cacheDe();const k='https://datos.local/cuadros/indice.json',ks='https://datos.local/cuadros/app/subidas.json';
+    if(!refrescar&&c&&!base){const g=await c.match(k);if(g){base=JSON.parse(await (await g.blob()).text());const gs=await c.match(ks);if(gs)subs=JSON.parse(await (await gs.blob()).text());unir();if(S.vista!=='subir')pintar();}}
+    if(token&&navigator.onLine){const b=await red(GH.carpeta+'/indice.json');if(c)await c.put(k,new Response(b));base=JSON.parse(await b.text());
+      try{subs=await Subir.leer(token,GH.carpeta);if(c)await c.put(ks,new Response(JSON.stringify(subs)));}catch(e){}
+      unir();estado='Al día · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});}
     else estado=token?'Sin señal: se muestra lo guardado.':'Sin llave. Abre la Bitácora una vez en este navegador o pega la llave en Ajustes.';
   }catch(e){estado=e.message||'No se pudo actualizar.';}
-  pintar();
+  if(S.vista!=='subir'||!$('#fOk'))pintar();
 }
+// Une el índice de Claude con lo subido desde la app (cuadros/app/subidas.json). Lo que Claude ya incorporó no se repite.
+function unir(){if(!base)return;const d=JSON.parse(JSON.stringify(base));
+  for(const s of subs.slice().sort((a,b)=>String(a.creado).localeCompare(String(b.creado)))){if(Subir.incorporada(base,s.id))continue;
+    let p=d.proyectos.find(x=>x.id===s.proyecto.id);if(!p){p={id:s.proyecto.id,nombre:s.proyecto.nombre,cuadros:[]};d.proyectos.push(p);}
+    let c=p.cuadros.find(x=>x.id===s.cuadro.id);if(!c){c={id:s.cuadro.id,titulo:s.cuadro.titulo,grupo:s.cuadro.grupo||'Otros',versiones:[]};p.cuadros.push(c);}
+    if(!c.versiones.some(v=>v.v===s.version.v))c.versiones.unshift(Object.assign({},s.version,{subida:s.id}));}
+  ind=d;}
 function proyecto(){if(!ind||!ind.proyectos.length)return null;let p=ind.proyectos.find(x=>x.id===S.proy);if(!p){p=ind.proyectos[0];S.proy=p.id;}return p;}
 const ESTADOS={aprobado:'Aprobado',vigente:'Vigente',enviado:'Enviado',borrador:'Borrador',reemplazada:'Reemplazada'};
 const est=(x,j)=>j>0&&x.estado==='vigente'?'reemplazada':x.estado;
@@ -151,6 +167,7 @@ function pintar(){syncHist();
   $('#atras').hidden=S.vista==='inicio'&&!S.sel;
   if(S.vista!=='inicio')S.sel=null;selBar();
   if(S.vista==='ajustes')return pintarAjustes();
+  if(S.vista==='subir'&&ind)return pintarSubir();
   const p=proyecto(); if(!p){$('#main').innerHTML=`<div class="estado" id="est">${esc(estado||'Cargando…')}</div>`;return;}
   if(S.vista==='cuadro'){const c=p.cuadros.find(x=>x.id===S.cuadro);if(c)return pintarCuadro(p,c);S.vista='inicio';S.ver=null;}
   $('#titulo').textContent='Cuadros';
@@ -159,11 +176,11 @@ function pintar(){syncHist();
   const grupos={};for(const c of cs)(grupos[c.grupo||'Otros']=grupos[c.grupo||'Otros']||[]).push(c);
   let h=`<div class="estado" id="est">${esc(estado)}</div><div class="chips">${ind.proyectos.map(x=>`<button class="chip${x.id===p.id?' on':''}" data-p="${esc(x.id)}">${esc(x.nombre)}</button>`).join('')}</div>`;
   if(p.nota)h+=`<div class="nota">${esc(p.nota)}</div>`;
-  if(p.cuadros.some(c=>compartible(c.versiones[0]))&&!S.sel)h+=`<div class="fila"><button class="btn sec" id="selOn">📤 Compartir varios PDF</button></div>`;
+  if(!S.sel)h+=`<div class="fila"><button class="btn" id="bSubir">⬆ Subir cuadro</button>${p.cuadros.some(c=>compartible(c.versiones[0]))?`<button class="btn sec" id="selOn">📤 Compartir varios PDF</button>`:''}</div>`;
   if(S.sel)h+=`<div class="nota">Marca los cuadros que vas a compartir (va la última versión de cada uno) y toca Compartir abajo.</div>`;
   if(p.cuadros.length>3)h+=`<h2 class="g">Buscar</h2><input class="buscar" id="q" type="search" placeholder="Cuadro, versión o cambio" value="${esc(S.q)}">`;
   for(const[g,lst]of Object.entries(grupos)){h+=`<h2 class="g">${esc(g)}</h2><div class="grid">`+lst.map(c=>{const v=c.versiones[0]||{};const hj=(v.hojas||[])[0];
-    return `<button class="card${S.sel&&S.sel.includes(c.id)?' marc':''}" data-c="${esc(c.id)}">${S.sel&&compartible(v)?'<span class="chk">✓</span>':''}${hj?`<img class="mini" data-mini="${esc(hj.lo)}" data-v="${esc(v.fecha)}" alt="">`:`<div class="mini" style="display:flex;align-items:center;justify-content:center;color:var(--gris);font-size:13px">Sin imagen</div>`}<div class="t">${esc(c.titulo)}</div><div class="s">${badge(v.estado)}${esc(v.v)} · ${fecha(v.fecha)} · ${c.versiones.length} ${c.versiones.length===1?'versión':'versiones'}</div>${v.total!=null?`<div class="v">${pesos(v.total)}</div>`:''}</button>`;}).join('')+`</div>`;}
+    return `<button class="card${S.sel&&S.sel.includes(c.id)?' marc':''}" data-c="${esc(c.id)}">${S.sel&&compartible(v)?'<span class="chk">✓</span>':''}${hj?`<img class="mini" data-mini="${esc(hj.lo)}" data-v="${esc(v.fecha)}" alt="">`:`<div class="mini" style="display:flex;align-items:center;justify-content:center;color:var(--gris);font-size:13px">Sin imagen</div>`}<div class="t">${esc(c.titulo)}</div><div class="s">${badge(v.estado)}${esc(v.v)}${v.subida?'<span class="app">subido</span>':''} · ${fecha(v.fecha)} · ${c.versiones.length} ${c.versiones.length===1?'versión':'versiones'}</div>${v.total!=null?`<div class="v">${pesos(v.total)}</div>`:''}</button>`;}).join('')+`</div>`;}
   if(!p.cuadros.length)h+='<div class="vacio">Este proyecto todavía no tiene cuadros.</div>';
   else if(!cs.length)h+='<div class="vacio">Nada con esa búsqueda.</div>';
   if(p.cuadros.some(c=>c.versiones.some(v=>(v.hojas||[]).length)))h+=`<div class="fila"><button class="btn" id="bajar">Guardar ${esc(p.nombre)} para usar sin señal</button></div>`;
@@ -172,6 +189,7 @@ function pintar(){syncHist();
   m.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.proy=b.dataset.p;if(S.sel)S.sel=[];localStorage.setItem('cu_proy',S.proy);S.q='';pintar();});
   m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{if(S.sel){const c=p.cuadros.find(x=>x.id===b.dataset.c);if(!compartible(c.versiones[0]))return toast('Este cuadro no tiene archivo para compartir');const i=S.sel.indexOf(c.id);i<0?S.sel.push(c.id):S.sel.splice(i,1);b.classList.toggle('marc');selBar();return;}S.vista='cuadro';S.cuadro=b.dataset.c;S.ver=null;scrollTo(0,0);pintar();});
   const so=$('#selOn');if(so)so.onclick=()=>{S.sel=[];pintar();};
+  const bs=$('#bSubir');if(bs)bs.onclick=()=>abrirSubir(p.id,'');
   const bj=$('#bajar');if(bj)bj.onclick=()=>bajarTodo(p,bj);
   const qi=$('#q');if(qi)qi.oninput=()=>{S.q=qi.value;clearTimeout(qi._t);qi._t=setTimeout(()=>{pintar();const n=$('#q');n.focus();n.setSelectionRange(n.value.length,n.value.length);},300);};
   (async()=>{for(const img of m.querySelectorAll('[data-mini]')){try{img.src=await url(img.dataset.mini,img.dataset.v);}catch(e){}}})();
@@ -191,11 +209,12 @@ function pintarCuadro(p,c){
   const hj=v.hojas||[];
   if(hj.length)h+=hj.map((x,k)=>`<div class="hoja"><div class="t"><span>${esc(hj.length>1?x.titulo:v.v)}</span><span class="estado" style="margin:0">toca para ampliar</span></div><img data-i="${k}" alt="${esc(x.titulo)}"></div>`).join('');
   else h+=`<div class="vacio">Sin imagen guardada de ${esc(v.v)}: solo quedan sus datos.</div>`;
-  h+=`<div class="fila">${compartible(v)?`<button class="btn" id="bComp" style="background:var(--acento)">📤 Compartir ${esc(v.v)} (PDF)</button>`:''}${(v.archivo||hj.length)?`<button class="btn" id="bDesc">Descargar ${esc(v.v)}${v.archivo?' ('+esc(v.archivo.split('.').pop().toUpperCase())+')':hj.length>1?' ('+hj.length+' JPG)':' (JPG)'}</button>`:''}${v.drive?`<a class="btn sec" href="${esc(v.drive)}" target="_blank" rel="noopener">Abrir en Drive</a>`:''}</div>`;
+  h+=`<div class="fila">${compartible(v)?`<button class="btn" id="bComp" style="background:var(--acento)">📤 Compartir ${esc(v.v)} (PDF)</button>`:''}${(v.archivo||hj.length)?`<button class="btn" id="bDesc">Descargar ${esc(v.v)}${v.archivo?' ('+esc(v.archivo.split('.').pop().toUpperCase())+')':hj.length>1?' ('+hj.length+' JPG)':' (JPG)'}</button>`:''}${v.drive?`<a class="btn sec" href="${esc(v.drive)}" target="_blank" rel="noopener">Abrir en Drive</a>`:''}<button class="btn sec" id="bNueva">⬆ Subir nueva versión</button></div>`;
   if(vs.length>1)h+=`<h2 class="g">Historial de versiones</h2>`+vs.map((x,j)=>`<button class="hist${j===i?' on':''}" data-v="${esc(x.v)}"><div class="fd"><b>${esc(x.v)} ${badge(est(x,j))}</b><span>${pesos(x.total)}</span></div><div class="s">${fecha(x.fecha)}${vs[j+1]?' · '+dif(x.total,vs[j+1].total):''}${(x.cambios||[]).length?' · '+esc(x.cambios[0])+(x.cambios.length>1?` (+${x.cambios.length-1})`:''):''}</div></button>`).join('');
   $('#main').innerHTML=h;
   $('#main').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const nv=b.dataset.v;S.ver=nv===vs[0].v?null:nv;scrollTo(0,0);pintar();});
   const bd=$('#bDesc');if(bd)bd.onclick=()=>descargar(c,v,bd);
+  $('#bNueva').onclick=()=>abrirSubir(p.id,c.id);
   const bc=$('#bComp');if(bc)bc.onclick=()=>compartir([itemVer(c,v)],bc);
   $('#main').querySelectorAll('[data-i]').forEach(async img=>{const x=hj[+img.dataset.i];
     try{img.src=await url(x.lo,v.fecha+v.v);}catch(e){img.alt='Sin señal y sin guardar';}
@@ -289,11 +308,65 @@ async function bajarTodo(p,btn){if(DEMO)return toast('En demo no se guarda');if(
   const lista=[];for(const c of p.cuadros)for(const v of c.versiones){for(const x of v.hojas||[])lista.push([x.lo,v.fecha+v.v],[x.hi,v.fecha+v.v]);if(v.archivo)lista.push([v.archivo,v.fecha+v.v]);}
   let n=0;btn.disabled=true;for(const[r,v]of lista){try{await archivo(r,v);}catch(e){}n++;btn.textContent='Guardando… '+n+' de '+lista.length;}
   btn.disabled=false;btn.textContent='Listo: '+p.nombre+' guardado para usar sin señal';}
+/* ===== Subir cuadro (PDF o fotos) desde el celular o el PC ===== */
+let F=null;// formulario abierto: {proy, cuadro, prep, titulos}
+function abrirSubir(proy,cuadro){F={proy,cuadro,prep:null};S.vista='subir';scrollTo(0,0);pintar();}
+function sigV(c){if(!c)return'V1';const n=Math.max(0,...c.versiones.map(v=>parseInt(String(v.v).replace(/\D/g,''))||0));return'V'+(n+1);}
+const opt=(v,t,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(t)}</option>`;
+function pintarSubir(){if(!F)F={proy:S.proy,cuadro:'',prep:null};$('#titulo').textContent='Subir cuadro';
+  const p=ind.proyectos.find(x=>x.id===F.proy);const cs=p?p.cuadros:[];const c=cs.find(x=>x.id===F.cuadro);
+  let h=`<div class="nota">Escoge un PDF o fotos del cuadro. Queda como versión nueva; la anterior sigue en el historial.</div>
+  <label class="et">Proyecto</label><select class="campo" id="fP">${ind.proyectos.map(x=>opt(x.id,x.nombre,x.id===F.proy)).join('')}${opt('__n','Nuevo proyecto…',F.proy==='__n')}</select>
+  ${F.proy==='__n'?`<input class="campo" id="fPn" placeholder="Nombre del proyecto" style="margin-top:6px" value="${esc(F.pn||'')}">`:''}
+  <label class="et">Cuadro</label><select class="campo" id="fC">${opt('','Cuadro nuevo…',!c)}${cs.map(x=>opt(x.id,x.titulo,x.id===F.cuadro)).join('')}</select>
+  ${!c?`<div class="dos" style="margin-top:6px"><input class="campo" id="fCn" placeholder="Nombre (ej. Suesca presupuesto)" value="${esc(F.cn||'')}"><input class="campo" id="fCg" placeholder="Grupo (Obra, Muebles…)" value="${esc(F.cg||'Obra')}"></div>`:''}
+  <div class="dos"><div><label class="et">Versión</label><input class="campo" id="fV" value="${esc(F.v||sigV(c))}"></div><div><label class="et">Fecha</label><input class="campo" id="fF" type="date" value="${esc(F.f||Subir.hoy())}"></div></div>
+  <div class="dos"><div><label class="et">Estado</label><select class="campo" id="fE">${[['vigente','Vigente'],['enviado','Enviado'],['aprobado','Aprobado'],['borrador','Borrador']].map(([k,t])=>opt(k,t,(F.e||'vigente')===k)).join('')}</select></div>
+  <div><label class="et">IVA</label><select class="campo" id="fI">${['','sin IVA','IVA incluido','más IVA'].map(k=>opt(k,k||'—',(F.i||'')===k)).join('')}</select></div></div>
+  <label class="et">Total (opcional)</label><input class="campo" id="fT" inputmode="numeric" placeholder="$ 0" value="${esc(F.t||'')}">
+  <label class="et">Cambios frente a la versión anterior (uno por línea)</label><textarea class="campo" id="fX">${esc(F.x||'')}</textarea>
+  <label class="et">Archivo</label><input class="campo" id="fA" type="file" accept="application/pdf,image/*" multiple>
+  <div id="prev" class="prev"></div><p class="estado" id="fEst"></p>
+  <div class="fila"><button class="btn" id="fOk" style="background:var(--acento)">⬆ Subir</button><button class="btn sec" id="fNo">Cancelar</button></div>`;
+  $('#main').innerHTML=h;
+  const leer=()=>{F.pn=$('#fPn')&&$('#fPn').value;F.cn=$('#fCn')&&$('#fCn').value;F.cg=$('#fCg')&&$('#fCg').value;F.v=$('#fV').value;F.f=$('#fF').value;F.e=$('#fE').value;F.i=$('#fI').value;F.t=$('#fT').value;F.x=$('#fX').value;
+    if(F.prep)F.titulos=[...document.querySelectorAll('#prev input')].map(x=>x.value);};
+  $('#fP').onchange=()=>{leer();F.proy=$('#fP').value;F.cuadro='';F.v='';pintar();};
+  $('#fC').onchange=()=>{leer();F.cuadro=$('#fC').value;F.v='';pintar();};
+  pintarPrev();
+  $('#fA').onchange=async()=>{const fs=$('#fA').files;if(!fs.length)return;$('#fOk').disabled=true;
+    try{F.prep=await Subir.prepararHojas(fs,t=>$('#fEst').textContent=t);F.titulos=null;$('#fEst').textContent=F.prep.hojas.length+(F.prep.hojas.length===1?' hoja lista':' hojas listas');pintarPrev();}
+    catch(e){F.prep=null;$('#fEst').textContent=e.message||'No se pudo leer el archivo';}$('#fOk').disabled=false;};
+  $('#fNo').onclick=()=>{F=null;history.back();};
+  $('#fOk').onclick=async()=>{leer();await subirCuadro();};}
+function pintarPrev(){const d=$('#prev');if(!d||!F.prep)return;
+  d.innerHTML=F.prep.hojas.map((x,i)=>`<div><img data-pv="${i}" alt=""><input value="${esc((F.titulos&&F.titulos[i])||x.titulo)}" aria-label="Nombre de la hoja"></div>`).join('');
+  d.querySelectorAll('[data-pv]').forEach(im=>{im.src=URL.createObjectURL(F.prep.hojas[+im.dataset.pv].lo);});}
+async function subirCuadro(){const est=$('#fEst'),bt=$('#fOk');
+  const nuevoP=F.proy==='__n',p=nuevoP?null:ind.proyectos.find(x=>x.id===F.proy),c=p&&p.cuadros.find(x=>x.id===F.cuadro);
+  if(nuevoP&&!(F.pn||'').trim())return toast('Escribe el nombre del proyecto');
+  if(!c&&!(F.cn||'').trim())return toast('Escribe el nombre del cuadro');
+  if(!F.prep)return toast('Escoge el archivo');
+  const v=(F.v||'').trim().toUpperCase();if(!/^V\d+/.test(v))return toast('La versión va como V1, V2…');
+  if(c&&c.versiones.some(x=>x.v===v))return toast(v+' ya existe en este cuadro');
+  if(!DEMO&&(!token||!navigator.onLine))return toast(token?'Necesitas señal para subir':'Falta la llave (Ajustes)');
+  const id=Subir.nuevoId(),proy=nuevoP?{id:Subir.slug(F.pn),nombre:F.pn.trim()}:{id:p.id,nombre:p.nombre};
+  const cu=c?{id:c.id,titulo:c.titulo,grupo:c.grupo}:{id:Subir.slug(F.cn),titulo:F.cn.trim(),grupo:(F.cg||'').trim()||'Otros'};
+  const r=Subir.rutasHojas(GH.carpeta,id,F.prep,F.titulos);
+  const tot=String(F.t||'').replace(/\D/g,'');
+  const ver={v,fecha:F.f||Subir.hoy(),estado:F.e||'vigente',total:tot?+tot:null,iva:F.i||'',fuente:'Subido desde la app',cambios:String(F.x||'').split('\n').map(x=>x.trim()).filter(Boolean),hojas:r.hojas};
+  if(r.original)ver.archivo=r.original;
+  const reg={id,creado:new Date().toISOString(),tipo:'cuadro',proyecto:proy,cuadro:cu,version:ver,mensaje:'Cuadros (app): '+cu.titulo+' '+v};
+  bt.disabled=true;
+  try{if(DEMO){subs=subs.concat([reg]);}else subs=await Subir.enviar(token,GH.carpeta,reg,r.arch,t=>est.textContent=t);
+    if(!DEMO){const ca=await cacheDe();if(ca){for(const a of r.arch)await ca.put('https://datos.local/'+a.ruta+'?v='+ver.fecha+ver.v,new Response(a.blob));await ca.put('https://datos.local/cuadros/app/subidas.json',new Response(JSON.stringify(subs)));}}
+    unir();F=null;toast('Subido: '+cu.titulo+' '+v);S.proy=proy.id;localStorage.setItem('cu_proy',S.proy);S.vista='cuadro';S.cuadro=cu.id;S.ver=null;scrollTo(0,0);pintar();}
+  catch(e){est.textContent='No se subió: '+(e.message||'error');bt.disabled=false;}}
 function pintarAjustes(){$('#titulo').textContent='Ajustes';
   $('#main').innerHTML=`<div class="estado" id="est">${esc(estado)}</div><div class="nota">Usa la llave de la Bitácora si ya la abriste en este navegador. Si no, pega aquí la llave "Bitacora celular".</div>
   <label class="et">Llave de GitHub</label><input class="campo" id="tok" type="password" placeholder="${token?'Hay una llave guardada':'github_pat_…'}">
   <div class="fila"><button class="btn" id="bTok">Guardar llave</button><button class="btn sec" id="bBit">Usar la de la Bitácora</button></div>
-  <div class="fila"><button class="btn sec" id="bSync">Buscar cuadros nuevos</button><button class="btn sec" id="bBorrar">Borrar lo guardado</button></div><p class="estado">Versión ${VERSION} · datos en ${GH.repo}/${GH.carpeta} · solo lectura</p>`;
+  <div class="fila"><button class="btn sec" id="bSync">Buscar cuadros nuevos</button><button class="btn sec" id="bBorrar">Borrar lo guardado</button></div><p class="estado">Versión ${VERSION} · datos en ${GH.repo}/${GH.carpeta} · lo subido desde la app va en ${GH.carpeta}/app/</p>`;
   $('#bTok').onclick=()=>{const v=$('#tok').value.trim();if(!v)return toast('Pega primero la llave');token=v;localStorage.setItem('cu_token',v);toast('Llave guardada');cargarIndice(true);};
   $('#bBit').onclick=async()=>{const v=await llaveBitacora();if(!v)return toast('No encontré la llave de la Bitácora en este navegador');token=v;localStorage.setItem('cu_token',v);toast('Llave de la Bitácora lista');cargarIndice(true);};
   $('#bSync').onclick=()=>cargarIndice(true);

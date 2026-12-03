@@ -1,9 +1,9 @@
 # Cuadros
 
-App para ver los cuadros de presupuesto de cada obra y llevar sus versiones (solo lectura).
+App para ver los cuadros de presupuesto de cada obra y llevar sus versiones (y subir versiones desde la app).
 
 - App: https://handeress.github.io/Cuadros/ (código público, sin datos). Demo: `?demo`.
-- Datos: repo privado `handeress/Bitacora-datos`, carpeta `cuadros/`. Los escribe Claude con `herramientas/cuadros.py`; la app solo lee.
+- Datos: repo privado `handeress/Bitacora-datos`, carpeta `cuadros/`. Los escribe Claude con `herramientas/cuadros.py`; lo que se sube desde la app va aparte en `cuadros/app/` (solo lo escribe la app) y la app lo une al mostrar.
 - Llave: la de la Bitácora (la toma sola en el mismo navegador) o pegada en Ajustes.
 
 ## Qué muestra
@@ -25,3 +25,4 @@ Cada hoja en `l<n>.jpg` (800 px) y `h<n>.jpg` (2000 px), en `cuadros/<proyecto>/
 - 1.1 (30/11/2026): las versiones viejas que quedaron "vigente" se muestran como "Reemplazada".
 - 1.2 (30/11/2026): botón Descargar en cada versión (el original en PDF o JPG; si no hay, las hojas en JPG).
 - 1.3 (30/11/2026): compartir PDF (WhatsApp u otra app) desde cada versión y "Compartir varios PDF" en el inicio (va la última versión de cada cuadro marcado). Si el original es PDF va tal cual; si es JPG o solo hay hojas, se arma el PDF.
+- 1.4 (03/12/2026): botón ⬆ Subir cuadro (inicio) y ⬆ Subir nueva versión (en cada cuadro): PDF o fotos desde el celular o el PC; arma las hojas (800 y 2000 px), propone la versión siguiente, total, IVA, estado y cambios. Escribe solo en `cuadros/app/` (subidas.json + imágenes) con la llave de la Bitácora, en un commit; si otro aparato sube al tiempo, reintenta sin pisar. El PDF se lee con pdf.js (jsDelivr) solo al subir.
