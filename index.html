@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono-192.png">
 <script src="subir.js"></script>
+<script src="adjuntos.js"></script>
 <style>
 :root{--papel:#f4f1ea;--hoja:#fffdf8;--tinta:#1d1b18;--gris:#6b655b;--linea:#d9d3c7;--acento:#c2410c;--ok:#15803d;--amb:#a16207;--rojo:#b91c1c}
 *{box-sizing:border-box}
@@ -92,7 +93,7 @@ main.consel{padding-bottom:90px}
 <div id="toast"></div>
 <script>
 'use strict';
-const VERSION='1.4';
+const VERSION='1.5';
 const GH={dueno:'handeress',repo:'Bitacora-datos',carpeta:'cuadros'};
 const DEMO=location.search.includes('demo');
 const $=s=>document.querySelector(s);
@@ -132,13 +133,15 @@ const DEMO_IND={proyectos:[{id:'obra-a',nombre:'Obra A',cuadros:[
   {id:'muebles',titulo:'Obra A muebles',grupo:'Muebles',versiones:[{v:'V1',fecha:'2026-11-20',estado:'vigente',total:9353000,cambios:['Closet, puertas, mesas'],hojas:[]}]}]},
  {id:'obra-b',nombre:'Obra B',cuadros:[{id:'pres',titulo:'Obra B presupuesto',grupo:'Obra',versiones:[{v:'V1',fecha:'2026-01-29',estado:'enviado',total:54412416,cambios:[],hojas:[{titulo:'Hoja 1',lo:'demo/obra-b/V1/l1.jpg',hi:'demo/obra-b/V1/h1.jpg'}]}]}]}]};
 
+Adj.iniciar({carpeta:GH.carpeta,nombre:'Cuadros',demo:DEMO,token:()=>token,archivo:(r,v)=>archivo(r,v),
+  ver:(a,lo,hi)=>zoomF(lo,hi),toast:t=>toast(t),alCambiar:()=>{if(S.vista!=='subir')pintar();}});
 async function cargarIndice(refrescar){
   if(DEMO){base=DEMO_IND;unir();estado='Modo demo: datos de ejemplo.';return pintar();}
   try{const c=await cacheDe();const k='https://datos.local/cuadros/indice.json',ks='https://datos.local/cuadros/app/subidas.json';
-    if(!refrescar&&c&&!base){const g=await c.match(k);if(g){base=JSON.parse(await (await g.blob()).text());const gs=await c.match(ks);if(gs)subs=JSON.parse(await (await gs.blob()).text());unir();if(S.vista!=='subir')pintar();}}
+    if(!refrescar&&c&&!base){await Adj.leer(true);const g=await c.match(k);if(g){base=JSON.parse(await (await g.blob()).text());const gs=await c.match(ks);if(gs)subs=JSON.parse(await (await gs.blob()).text());unir();if(S.vista!=='subir')pintar();}}
     if(token&&navigator.onLine){const b=await red(GH.carpeta+'/indice.json');if(c)await c.put(k,new Response(b));base=JSON.parse(await b.text());
       try{subs=await Subir.leer(token,GH.carpeta);if(c)await c.put(ks,new Response(JSON.stringify(subs)));}catch(e){}
-      unir();estado='Al día · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});}
+      await Adj.leer();unir();estado='Al día · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});}
     else estado=token?'Sin señal: se muestra lo guardado.':'Sin llave. Abre la Bitácora una vez en este navegador o pega la llave en Ajustes.';
   }catch(e){estado=e.message||'No se pudo actualizar.';}
   if(S.vista!=='subir'||!$('#fOk'))pintar();
@@ -184,8 +187,9 @@ function pintar(){syncHist();
   if(!p.cuadros.length)h+='<div class="vacio">Este proyecto todavía no tiene cuadros.</div>';
   else if(!cs.length)h+='<div class="vacio">Nada con esa búsqueda.</div>';
   if(p.cuadros.some(c=>c.versiones.some(v=>(v.hojas||[]).length)))h+=`<div class="fila"><button class="btn" id="bajar">Guardar ${esc(p.nombre)} para usar sin señal</button></div>`;
+  if(!S.sel)h+=Adj.seccion('proyecto:'+p.id,{titulo:'Imágenes y documentos de '+p.nombre,nota:'Lo general de la obra: contrato, cotizaciones, fotos. Lo de un cuadro va dentro del cuadro.'});
   $('#main').innerHTML=h;
-  const m=$('#main');
+  const m=$('#main');Adj.montar(m);
   m.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.proy=b.dataset.p;if(S.sel)S.sel=[];localStorage.setItem('cu_proy',S.proy);S.q='';pintar();});
   m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{if(S.sel){const c=p.cuadros.find(x=>x.id===b.dataset.c);if(!compartible(c.versiones[0]))return toast('Este cuadro no tiene archivo para compartir');const i=S.sel.indexOf(c.id);i<0?S.sel.push(c.id):S.sel.splice(i,1);b.classList.toggle('marc');selBar();return;}S.vista='cuadro';S.cuadro=b.dataset.c;S.ver=null;scrollTo(0,0);pintar();});
   const so=$('#selOn');if(so)so.onclick=()=>{S.sel=[];pintar();};
@@ -210,9 +214,11 @@ function pintarCuadro(p,c){
   if(hj.length)h+=hj.map((x,k)=>`<div class="hoja"><div class="t"><span>${esc(hj.length>1?x.titulo:v.v)}</span><span class="estado" style="margin:0">toca para ampliar</span></div><img data-i="${k}" alt="${esc(x.titulo)}"></div>`).join('');
   else h+=`<div class="vacio">Sin imagen guardada de ${esc(v.v)}: solo quedan sus datos.</div>`;
   h+=`<div class="fila">${compartible(v)?`<button class="btn" id="bComp" style="background:var(--acento)">📤 Compartir ${esc(v.v)} (PDF)</button>`:''}${(v.archivo||hj.length)?`<button class="btn" id="bDesc">Descargar ${esc(v.v)}${v.archivo?' ('+esc(v.archivo.split('.').pop().toUpperCase())+')':hj.length>1?' ('+hj.length+' JPG)':' (JPG)'}</button>`:''}${v.drive?`<a class="btn sec" href="${esc(v.drive)}" target="_blank" rel="noopener">Abrir en Drive</a>`:''}<button class="btn sec" id="bNueva">⬆ Subir nueva versión</button></div>`;
+  h+=Adj.seccion('cuadro:'+p.id+'/'+c.id,{v:v.v});
   if(vs.length>1)h+=`<h2 class="g">Historial de versiones</h2>`+vs.map((x,j)=>`<button class="hist${j===i?' on':''}" data-v="${esc(x.v)}"><div class="fd"><b>${esc(x.v)} ${badge(est(x,j))}</b><span>${pesos(x.total)}</span></div><div class="s">${fecha(x.fecha)}${vs[j+1]?' · '+dif(x.total,vs[j+1].total):''}${(x.cambios||[]).length?' · '+esc(x.cambios[0])+(x.cambios.length>1?` (+${x.cambios.length-1})`:''):''}</div></button>`).join('');
   $('#main').innerHTML=h;
   $('#main').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const nv=b.dataset.v;S.ver=nv===vs[0].v?null:nv;scrollTo(0,0);pintar();});
+  Adj.montar($('#main'));
   const bd=$('#bDesc');if(bd)bd.onclick=()=>descargar(c,v,bd);
   $('#bNueva').onclick=()=>abrirSubir(p.id,c.id);
   const bc=$('#bComp');if(bc)bc.onclick=()=>compartir([itemVer(c,v)],bc);
@@ -233,9 +239,10 @@ async function descargar(c,v,btn){const t=btn.textContent;btn.disabled=true;btn.
   }catch(e){toast(e.message==='sin señal'?'Sin señal y sin guardar en el aparato':'No se pudo descargar');}
   btn.disabled=false;btn.textContent=t;}
 let zw=100;
-async function zoom(x,v){const zi=$('#zi');$('#zoom').style.display='block';zw=100;zi.style.width=zw+'%';
-  try{zi.src=await url(x.lo,v);}catch(e){}
-  $('#zl').hidden=false; try{zi.src=await url(x.hi,v);}catch(e){toast('Sin señal: se ve la versión liviana');} $('#zl').hidden=true;}
+function zoom(x,v){return zoomF(()=>url(x.lo,v),()=>url(x.hi,v));}
+async function zoomF(lo,hi){const zi=$('#zi');$('#zoom').style.display='block';zw=100;zi.style.width=zw+'%';
+  try{zi.src=await lo();}catch(e){}
+  $('#zl').hidden=false; try{zi.src=await hi();}catch(e){toast('Sin señal: se ve la versión liviana');} $('#zl').hidden=true;}
 $('#zc').onclick=()=>history.back();
 // La imagen ampliada cuenta como un paso más: atrás la cierra.
 new MutationObserver(()=>{const z=$('#zoom');if(z.style.display==='block'&&!(history.state&&history.state.zoom))history.pushState({n:((history.state&&history.state.n)||0)+1,zoom:1},'');}).observe($('#zoom'),{attributes:true,attributeFilter:['style']});
