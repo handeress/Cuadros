@@ -54,10 +54,10 @@
     let h = `<div class="adjSec" data-adj="${esc(el)}" data-adjv="${esc(op.v || '')}">`;
     if (op.titulo !== false) h += `<h2 class="g">${esc(op.titulo || 'Imágenes y documentos')}${ls.length ? ' (' + ls.length + ')' : ''}</h2>`;
     if (op.nota) h += `<p class="adjNota">${esc(op.nota)}</p>`;
-    if (imgs.length) h += `<div class="adjGrid">${imgs.map(a => `<button class="adjImg" data-a="${esc(a.id)}" aria-label="${esc(a.nombre)}"><img alt=""><span>${a.v ? esc(a.v) + ' · ' : ''}${fecha(a.fecha)}</span></button>`).join('')}</div>`;
-    if (docs.length) h += docs.map(a => `<div class="adjDoc"><button class="adjAbrir" data-a="${esc(a.id)}"><span class="adjIc">${icono(a.ext)}</span><span class="adjTx"><b>${esc(a.nombre)}</b><small>${(a.ext || '').toUpperCase()} · ${tam(a.tam || 0)} · ${fecha(a.fecha)}${a.v ? ' · ' + esc(a.v) : ''}</small></span></button><button class="adjBt" data-baj="${esc(a.id)}" aria-label="Compartir o descargar">${puedeCompartir() ? '📤' : '⤓'}</button><button class="adjBt adjX" data-del="${esc(a.id)}" aria-label="Quitar">✕</button></div>`).join('');
+    if (imgs.length) h += `<div class="adjGrid">${imgs.map(a => `<button class="adjImg" data-adja="${esc(a.id)}" aria-label="${esc(a.nombre)}"><img alt=""><span>${a.v ? esc(a.v) + ' · ' : ''}${fecha(a.fecha)}</span></button>`).join('')}</div>`;
+    if (docs.length) h += docs.map(a => `<div class="adjDoc"><button class="adjAbrir" data-adja="${esc(a.id)}"><span class="adjIc">${icono(a.ext)}</span><span class="adjTx"><b>${esc(a.nombre)}</b><small>${(a.ext || '').toUpperCase()} · ${tam(a.tam || 0)} · ${fecha(a.fecha)}${a.v ? ' · ' + esc(a.v) : ''}</small></span></button><button class="adjBt" data-adjbaj="${esc(a.id)}" aria-label="Compartir o descargar">${puedeCompartir() ? '📤' : '⤓'}</button><button class="adjBt adjX" data-adjdel="${esc(a.id)}" aria-label="Quitar">✕</button></div>`).join('');
     if (!ls.length && op.vacio !== false) h += `<p class="adjNota">Fotos de obra o taller, cotizaciones, fichas técnicas, Excel, Word, PDF, DWG…</p>`;
-    h += `<div class="adjFila"><label class="adjAdd">📷 Fotos<input type="file" accept="image/*" multiple hidden data-in="img"></label><label class="adjAdd">📎 Documentos<input type="file" multiple hidden data-in="doc"></label></div><p class="adjEst"></p></div>`;
+    h += `<div class="adjFila"><label class="adjAdd">📷 Fotos<input type="file" accept="image/*" multiple hidden data-adjin="img"></label><label class="adjAdd">📎 Documentos<input type="file" multiple hidden data-adjin="doc"></label></div><p class="adjEst"></p></div>`;
     return h;
   }
   function puedeCompartir() { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.pdf', { type: 'application/pdf' })] })) && matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } }
@@ -68,13 +68,13 @@
       const el = sec.dataset.adj, v = sec.dataset.adjv, est = sec.querySelector('.adjEst');
       const buscar = id => D.adjuntos.find(a => a.id === id);
       sec.querySelectorAll('.adjImg').forEach(async b => {
-        const a = buscar(b.dataset.a); b.onclick = () => C.ver(a, () => urlDe(a, 'mini'), () => urlDe(a, 'hi'));
+        const a = buscar(b.dataset.adja); b.onclick = () => C.ver(a, () => urlDe(a, 'mini'), () => urlDe(a, 'hi'));
         try { b.querySelector('img').src = await urlDe(a, 'mini'); } catch (e) { b.querySelector('img').alt = 'Sin señal'; }
       });
-      sec.querySelectorAll('.adjAbrir').forEach(b => b.onclick = () => abrir(buscar(b.dataset.a), est));
-      sec.querySelectorAll('[data-baj]').forEach(b => b.onclick = () => bajar(buscar(b.dataset.baj), est));
-      sec.querySelectorAll('[data-del]').forEach(b => b.onclick = () => quitar(buscar(b.dataset.del), est));
-      sec.querySelectorAll('[data-in]').forEach(inp => inp.onchange = () => { const fs = Array.from(inp.files || []); inp.value = ''; if (fs.length) agregar(el, v, fs, inp.dataset.in, est); });
+      sec.querySelectorAll('.adjAbrir').forEach(b => b.onclick = () => abrir(buscar(b.dataset.adja), est));
+      sec.querySelectorAll('[data-adjbaj]').forEach(b => b.onclick = () => bajar(buscar(b.dataset.adjbaj), est));
+      sec.querySelectorAll('[data-adjdel]').forEach(b => b.onclick = () => quitar(buscar(b.dataset.adjdel), est));
+      sec.querySelectorAll('[data-adjin]').forEach(inp => inp.onchange = () => { const fs = Array.from(inp.files || []); inp.value = ''; if (fs.length) agregar(el, v, fs, inp.dataset.adjin, est); });
     });
   }
 
